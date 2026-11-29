@@ -254,6 +254,10 @@ footer p{max-width:760px;margin:0 auto 10px}
 }
 @media (prefers-reduced-motion:reduce){.btn.pulse{animation:none}*{scroll-behavior:auto}}
 </style>
+<!-- Meta Pixel Code -->
+<script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','1823743551991684');fbq('track','PageView');</script>
+<noscript><img height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id=1823743551991684&ev=PageView&noscript=1"/></noscript>
+<!-- End Meta Pixel Code -->
 </head>
 <body>
 
@@ -544,35 +548,55 @@ document.querySelectorAll('.order-link').forEach(function(a){
   });
 });
 
-/* order form -> WhatsApp message to the owner */
+/* order form -> FluentForms (form ID 5) -> email to owner, then redirect to thank-you */
 (function(){
-  var f=document.getElementById('order-form'), err=document.getElementById('oerr');
+  var ENDPOINT = ‘https://nostalgiasales.com/wp-admin/admin-ajax.php’;
+  var FORM_ID  = 5;
+  var f=document.getElementById(‘order-form’), err=document.getElementById(‘oerr’);
+  var btn=f.querySelector(‘button[type=submit]’), btnText=btn.innerHTML;
   var packs={"1":"Starter (1 bottle) – GH₵250","2":"Sweet Duo (2 bottles) – GH₵450","4":"Complete Course – Buy 3 + Get 1 FREE (4 bottles) – GH₵750"};
-  function clean(v){return (v||'').trim().replace(/\s+/g,' ')}
-  f.addEventListener('submit',function(e){
+  function clean(v){return (v||’’).trim().replace(/\s+/g,’ ‘)}
+  function showErr(msg,el){err.textContent=msg;err.hidden=false;if(el)el.focus();}
+  f.addEventListener(‘submit’,function(e){
     e.preventDefault();
     var d={}, bad=[];
-    ['name','phone','region','town','address'].forEach(function(k){ d[k]=clean(f[k].value); f[k].classList.remove('bad'); if(!d[k]) bad.push(k); });
-    var digits=d.phone.replace(/[^\d+]/g,'');
+    [‘name’,’phone’,’region’,’town’,’address’].forEach(function(k){ d[k]=clean(f[k].value); f[k].classList.remove(‘bad’); if(!d[k]) bad.push(k); });
+    var digits=d.phone.replace(/[^\d+]/g,’’);
     var badPhone = d.phone && !/^(\+?233|0)\d{9}$/.test(digits);
-    if(badPhone) bad.push('phone');
-    bad.forEach(function(k){ f[k].classList.add('bad'); });
-    var msg='';
-    if(badPhone && bad.length===1) msg='Please enter a valid Ghana phone number, e.g. 024 123 4567.';
-    else if(bad.length) msg='Please fill in all the fields so we can deliver to you.';
-    else if(!f.ready.checked) msg='Please tick the box to confirm you’re ready to receive and pay.';
-    if(msg){ err.textContent=msg; err.hidden=false; (bad.length?f[bad[0]]:f.ready).focus(); return; }
+    if(badPhone) bad.push(‘phone’);
+    bad.forEach(function(k){ f[k].classList.add(‘bad’); });
+    if(badPhone && bad.length===1){ showErr(‘Please enter a valid Ghana phone number, e.g. 024 123 4567.’,f.phone); return; }
+    if(bad.length){ showErr(‘Please fill in all the fields so we can deliver to you.’,f[bad[0]]); return; }
+    if(!f.ready.checked){ showErr(‘Please tick the box to confirm you\’re ready to receive and pay.’,f.ready); return; }
     err.hidden=true;
-    var pack=packs[(f.querySelector('input[name=pack]:checked')||{}).value||'4'];
-    var text='*NEW ORDER – VeraFem Sweetener* 🛒\n\n'+
-      '*Pack:* '+pack+'\n*Name:* '+d.name+'\n*Phone:* '+d.phone+'\n*Region:* '+d.region+'\n*Town:* '+d.town+'\n*Address/Landmark:* '+d.address+
-      '\n\nPayment on delivery. I am ready to receive my order. 🙏🏾';
-    try { sessionStorage.setItem('verafem_order', text); } catch(e){}
-    window.open('https://wa.me/'+CONFIG.whatsapp+'?text='+encodeURIComponent(text),'_blank');
-    window.location.href = 'thank-you.html';
+    var pack=packs[(f.querySelector(‘input[name=pack]:checked’)||{}).value||’4’];
+    btn.disabled=true; btn.innerHTML=’Sending…’;
+    var body=new FormData();
+    body.append(‘action’,’fluentform_submit’);
+    body.append(‘form_id’,String(FORM_ID));
+    body.append(‘package’, pack);
+    body.append(‘fullName’, d.name);
+    body.append(‘phone’, d.phone);
+    body.append(‘region’, d.region);
+    body.append(‘city’, d.town);
+    body.append(‘address’, d.address);
+    fetch(ENDPOINT,{method:’POST’,body:body})
+      .then(function(r){return r.json();})
+      .then(function(res){
+        if(res && (res.status===’success’ || res.data)){
+          window.location.href=’thank-you.html’;
+        } else {
+          btn.disabled=false; btn.innerHTML=btnText;
+          showErr((res && res.message)||’Something went wrong. Please try again.’,btn);
+        }
+      })
+      .catch(function(){
+        btn.disabled=false; btn.innerHTML=btnText;
+        showErr(‘Could not connect. Please check your internet and try again.’,btn);
+      });
   });
 })();
-document.getElementById('wa').href = 'https://wa.me/' + CONFIG.whatsapp + '?text=' + encodeURIComponent(CONFIG.whatsappText);
+document.getElementById(‘wa’).href = ‘https://wa.me/’ + CONFIG.whatsapp + ‘?text=’ + encodeURIComponent(CONFIG.whatsappText);
 
 /* countdown to midnight (Ghana time, GMT) */
 (function(){
