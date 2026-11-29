@@ -567,8 +567,9 @@ document.querySelectorAll('.order-link').forEach(function(a){
     var text='*NEW ORDER – VeraFem Sweetener* 🛒\n\n'+
       '*Pack:* '+pack+'\n*Name:* '+d.name+'\n*Phone:* '+d.phone+'\n*Region:* '+d.region+'\n*Town:* '+d.town+'\n*Address/Landmark:* '+d.address+
       '\n\nPayment on delivery. I am ready to receive my order. 🙏🏾';
+    try { sessionStorage.setItem('verafem_order', text); } catch(e){}
     window.open('https://wa.me/'+CONFIG.whatsapp+'?text='+encodeURIComponent(text),'_blank');
-    document.getElementById('wa').style.display='grid';
+    window.location.href = 'thank-you.html';
   });
 })();
 document.getElementById('wa').href = 'https://wa.me/' + CONFIG.whatsapp + '?text=' + encodeURIComponent(CONFIG.whatsappText);
